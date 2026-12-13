@@ -1,0 +1,514 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMPERIUM X 3.0</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b10;color:#eee;font:16px system-ui}
+main{max-width:550px;margin:auto;padding:20px 16px 110px}
+h1{text-align:center;color:#e3c36e;letter-spacing:5px;font-size:26px}
+small,p{color:#aaa}
+article{background:#19191f;border:1px solid #403725;border-radius:18px;padding:16px;margin:12px 0}
+h2{font-size:19px;color:#e3c36e}
+button,input,select{font:inherit;border-radius:10px;padding:12px;margin:5px 0}
+input,select{width:100%;background:#101014;color:white;border:1px solid #555}
+button{background:#e3c36e;color:#17120a;border:0;width:100%;font-weight:bold}
+button:disabled{background:#333;color:#aaa}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#19191f;padding:8px 4px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #403725}
+nav button{background:none;color:#aaa;font-size:11px;padding:8px 0;flex:1}
+nav button.active{color:#e3c36e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid article{margin:0}
+strong{color:#e3c36e;font-size:24px}
+progress{width:100%;accent-color:#e3c36e}
+section[hidden]{display:none}
+.center{text-align:center}
+.item{border-bottom:1px solid #333;padding:10px 0;overflow-wrap:anywhere}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>IMPERIUM X</h1>
+<p class="center">ТВОЯ ЖИЗНЬ. ТВОЯ ИМПЕРИЯ.</p>
+
+<section id="home">
+
+<article class="center">
+<div style="font-size:40px">👑</div>
+<h2 id="player"></h2>
+<strong id="level"></strong>
+<p id="rank"></p>
+<progress id="xpbar" max="200"></progress>
+<p id="xp"></p>
+<p id="streak"></p>
+</article>
+
+<div class="grid" id="stats"></div>
+
+<article>
+<h2>Прогресс дня</h2>
+<p id="daily"></p>
+<button onclick="show('quests')">Начать миссии</button>
+</article>
+
+</section>
+
+<section id="quests" hidden>
+
+<article>
+<h2>Миссии дня</h2>
+<div id="missions"></div>
+</article>
+
+<article>
+<h2>Своя ежедневная миссия</h2>
+<form id="taskform">
+<input id="taskname" required maxlength="100" placeholder="Название задания">
+<select id="category"></select>
+<button>Добавить +30 XP</button>
+</form>
+</article>
+
+</section>
+
+<section id="money" hidden>
+
+<article>
+<h2>Финансовый центр</h2>
+<strong id="balance"></strong>
+<p id="totals"></p>
+
+<form id="moneyform">
+<select id="kind">
+<option value="income">Доход</option>
+<option value="expense">Расход</option>
+</select>
+
+<input id="amount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="Сумма, ₽">
+<input id="note" maxlength="100" placeholder="Описание">
+<button>Добавить операцию</button>
+</form>
+</article>
+
+<article>
+<h2>Цель накоплений</h2>
+<form id="goalform">
+<input id="target" type="number" min="1" max="1000000000000" required placeholder="Цель, ₽">
+<button>Сохранить цель</button>
+</form>
+<progress id="goalbar" max="100"></progress>
+<p id="goaltext"></p>
+</article>
+
+<article>
+<h2>История операций</h2>
+<div id="history"></div>
+</article>
+
+</section>
+
+<section id="awards" hidden>
+
+<article>
+<h2>Достижения</h2>
+<div id="badges"></div>
+</article>
+
+<article>
+<h2>Наставник</h2>
+<p id="advice">Выбери одну важную задачу и доведи её до результата.</p>
+<button onclick="tip()">Новый совет</button>
+<small>Готовые советы, не ИИ.</small>
+</article>
+
+</section>
+
+<section id="profile" hidden>
+
+<article>
+<h2>Профиль</h2>
+<form id="profileform">
+<input id="nickname" maxlength="40" required placeholder="Имя">
+<input id="personalgoal" maxlength="200" placeholder="Главная цель">
+<button>Сохранить</button>
+</form>
+<p id="saved"></p>
+</article>
+
+<article>
+<p>Данные хранятся на этом устройстве. Не вводи банковские реквизиты.</p>
+<small>Версия 3.0</small>
+</article>
+
+</section>
+
+</main>
+
+<nav>
+<button data-p="home" onclick="show('home')">⌂<br>Главная</button>
+<button data-p="quests" onclick="show('quests')">⚔<br>Миссии</button>
+<button data-p="money" onclick="show('money')">₽<br>Финансы</button>
+<button data-p="awards" onclick="show('awards')">🏆<br>Награды</button>
+<button data-p="profile" onclick="show('profile')">♙<br>Профиль</button>
+</nav>
+
+<script>
+
+const $=id=>document.getElementById(id);
+const tg=window.Telegram?.WebApp;
+
+tg?.ready();
+tg?.expand();
+
+const cats=[
+'💰 Капитал',
+'🧠 Интеллект',
+'💪 Сила',
+'🔥 Дисциплина',
+'👑 Влияние',
+'🏛 Империя'
+];
+
+const base=[
+['Изучить бизнес-возможность',50,5],
+['Прочитать 10 страниц книги',30,1],
+['Тренировка 30 минут',40,2],
+['Выполнить главную задачу дня',50,3],
+['Пополнить накопления',30,0],
+['Развить полезный контакт',40,4]
+];
+
+function day(d=new Date()){
+return [
+d.getFullYear(),
+String(d.getMonth()+1).padStart(2,'0'),
+String(d.getDate()).padStart(2,'0')
+].join('-');
+}
+
+let old={};
+
+try{
+old=JSON.parse(localStorage.getItem('imperiumX')||'{}')||{};
+}catch{}
+
+let s={
+xp:0,
+stats:[0,0,0,0,0,0],
+done:[],
+date:day(),
+total:0,
+name:tg?.initDataUnsafe?.user?.first_name||'Игрок',
+goal:'',
+custom:[],
+days:[],
+transactions:[],
+target:0,
+...old
+};
+
+if(s.date===new Date().toDateString()){
+s.date=day();
+}
+
+function save(){
+try{
+localStorage.setItem('imperiumX',JSON.stringify(s));
+}catch{
+$('saved').textContent='Хранилище недоступно';
+}
+}
+
+function resetDay(){
+if(s.date!==day()){
+s.date=day();
+s.done=[];
+}
+}
+
+function streak(){
+let d=new Date(),n=0;
+
+if(!s.days.includes(day(d))){
+d.setDate(d.getDate()-1);
+}
+
+while(s.days.includes(day(d))){
+n++;
+d.setDate(d.getDate()-1);
+}
+
+return n;
+}
+
+function tasks(){
+return [...base,...s.custom];
+}
+
+function complete(i){
+resetDay();
+
+if(s.done.includes(i)||!tasks()[i])return;
+
+let t=tasks()[i];
+
+s.done.push(i);
+s.xp+=t[1];
+s.stats[t[2]]++;
+s.total++;
+
+if(!s.days.includes(day())){
+s.days.push(day());
+}
+
+save();
+render();
+}
+
+function show(p){
+
+document.querySelectorAll('section').forEach(e=>{
+e.hidden=e.id!==p;
+});
+
+document.querySelectorAll('nav button').forEach(e=>{
+e.classList.toggle('active',e.dataset.p===p);
+});
+
+window.scrollTo(0,0);
+render();
+}
+
+function node(tag,text){
+let e=document.createElement(tag);
+e.textContent=text;
+return e;
+}
+
+function rub(n){
+return n.toLocaleString('ru-RU',{
+style:'currency',
+currency:'RUB'
+});
+}
+
+function render(){
+
+resetDay();
+
+let l=Math.floor(s.xp/200)+1;
+
+$('player').textContent=s.name;
+$('level').textContent='LVL '+l;
+
+$('rank').textContent=
+l>=100?'IMPERIUM X':
+l>=75?'Император':
+l>=50?'Властелин':
+l>=30?'Лидер':
+l>=20?'Стратег':
+l>=10?'Воин':'Новичок';
+
+$('xpbar').value=s.xp%200;
+$('xp').textContent=s.xp%200+' / 200 XP';
+$('streak').textContent='🔥 Серия: '+streak()+' дн.';
+
+$('stats').replaceChildren();
+
+cats.forEach((c,i)=>{
+let a=node('article',c);
+a.append(
+document.createElement('br'),
+node('strong',s.stats[i])
+);
+$('stats').append(a);
+});
+
+$('daily').textContent=
+s.done.length+' из '+tasks().length+' миссий';
+
+$('missions').replaceChildren();
+
+tasks().forEach((t,i)=>{
+
+let a=node('div',t[0]+' · +'+t[1]+' XP');
+
+a.className='item';
+
+let b=node('button',
+s.done.includes(i)?'✓ Выполнено':'Выполнить'
+);
+
+b.disabled=s.done.includes(i);
+b.onclick=()=>complete(i);
+
+a.append(b);
+$('missions').append(a);
+
+});
+
+let inc=0,exp=0;
+
+s.transactions.forEach(t=>{
+if(t.kind==='income'){
+inc+=t.cents;
+}else{
+exp+=t.cents;
+}
+});
+
+let bal=(inc-exp)/100;
+
+$('balance').textContent=rub(bal);
+
+$('totals').textContent=
+'Доходы '+rub(inc/100)+' · Расходы '+rub(exp/100);
+
+$('goalbar').value=s.target?
+Math.max(0,Math.min(100,bal/s.target*100)):0;
+
+$('goaltext').textContent=s.target?
+rub(Math.max(0,bal))+' из '+rub(s.target):
+'Цель пока не задана';
+
+$('history').replaceChildren();
+
+s.transactions.slice().reverse().forEach(t=>{
+
+let a=node('div',
+t.date+' · '+
+(t.kind==='income'?'+':'−')+
+rub(t.cents/100)+' · '+t.note
+);
+
+a.className='item';
+$('history').append(a);
+
+});
+
+$('badges').replaceChildren();
+
+[
+['Первый шаг',s.total>=1],
+['10 миссий',s.total>=10],
+['7 дней подряд',streak()>=7],
+['Воин',l>=10],
+['Цель накоплений',s.target>0&&bal>=s.target]
+].forEach(a=>{
+$('badges').append(
+node('p',(a[1]?'🏅 ':'🔒 ')+a[0])
+);
+});
+
+save();
+
+}
+
+cats.forEach((c,i)=>{
+let o=node('option',c);
+o.value=i;
+$('category').append(o);
+});
+
+$('taskform').onsubmit=e=>{
+
+e.preventDefault();
+
+let n=$('taskname').value.trim();
+
+if(!n)return;
+
+s.custom.push([
+n,
+30,
+Number($('category').value)
+]);
+
+$('taskname').value='';
+
+save();
+render();
+
+};
+
+$('moneyform').onsubmit=e=>{
+
+e.preventDefault();
+
+let cents=Math.round(Number($('amount').value)*100);
+
+if(!Number.isSafeInteger(cents)||cents<=0)return;
+
+s.transactions.push({
+kind:$('kind').value,
+cents,
+note:$('note').value.trim(),
+date:day()
+});
+
+e.target.reset();
+
+save();
+render();
+
+};
+
+$('goalform').onsubmit=e=>{
+
+e.preventDefault();
+
+s.target=Number($('target').value);
+
+save();
+render();
+
+};
+
+$('profileform').onsubmit=e=>{
+
+e.preventDefault();
+
+s.name=$('nickname').value.trim()||'Игрок';
+s.goal=$('personalgoal').value.trim();
+
+save();
+render();
+
+$('saved').textContent='Профиль сохранён';
+
+};
+
+function tip(){
+
+let a=[
+'Сделай один конкретный шаг к цели.',
+'Запланируй время для отдыха.',
+'Проверь доходы и расходы за неделю.',
+'Выбери навык, который поможет твоему бизнесу.'
+];
+
+$('advice').textContent=
+a[Math.floor(Math.random()*a.length)];
+
+}
+
+$('nickname').value=s.name;
+$('personalgoal').value=s.goal;
+$('target').value=s.target||'';
+
+show('home');
+
+setInterval(()=>{
+if(s.date!==day())render();
+},30000);
+
+</script>
+</body>
+</html>
