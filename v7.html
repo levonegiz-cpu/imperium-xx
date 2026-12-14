@@ -1,0 +1,422 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMPERIUM X 7.0</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{
+margin:0;
+background:#0b0b10;
+color:#e3c36e;
+font:16px system-ui;
+}
+#loading{
+padding:40px 20px;
+text-align:center;
+}
+</style>
+</head>
+<body>
+
+<div id="loading">
+<h1>👑 IMPERIUM X</h1>
+<p>VERSION 7.0</p>
+<p id="status">Загрузка приложения...</p>
+</div>
+
+<script>
+(async()=>{
+
+try{
+
+const tg=window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+
+const SERVER='https://imperium-ai.levonegiz.workers.dev';
+
+if(!tg?.initData){
+throw new Error('Открой приложение через Telegram');
+}
+
+const response=await fetch(SERVER+'/auth',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({initData:tg.initData})
+});
+
+const auth=await response.json();
+
+if(!response.ok||!auth.success||!auth.user?.id||!auth.subscription){
+throw new Error(auth.error||'Ошибка авторизации');
+}
+
+const uid=String(auth.user.id);
+
+const res=await fetch('./v6.html',{cache:'no-store'});
+
+if(!res.ok){
+throw new Error('Файл v6.html не найден');
+}
+
+let html=await res.text();
+
+html=html.replaceAll('6.0','7.0');
+
+html=html.replaceAll(
+"'imperiumX'",
+JSON.stringify('imperiumX_v7_'+uid)
+);
+
+html=html.replaceAll(
+"'imperiumX_before_restore'",
+JSON.stringify('imperiumX_v7_'+uid+'_before_restore')
+);
+
+const key='imperiumX_v7_'+uid;
+
+if(auth.subscription.owner&&!localStorage.getItem(key)){
+
+const legacy=localStorage.getItem('imperiumX');
+
+if(legacy&&confirm('Перенести прежний прогресс владельца?')){
+
+JSON.parse(legacy);
+localStorage.setItem(key,legacy);
+
+}
+
+}
+
+const upgrade=`
+
+let subscription=null;
+let serverOffset=0;
+
+function installV7(){
+
+const home=document.getElementById('home');
+
+const account=document.createElement('article');
+account.className='hero';
+
+account.innerHTML=\`
+<h2>👑 Личный кабинет</h2>
+<p id="accountId"></p>
+<strong id="currentPlan">Загрузка...</strong>
+<p id="subscriptionTime"></p>
+<p id="requestLimit"></p>
+<button onclick="show('plans')">IMPERIUM PRO</button>
+\`;
+
+home.prepend(account);
+
+const plans=document.createElement('section');
+plans.id='plans';
+plans.hidden=true;
+
+plans.innerHTML=\`
+
+<article class="hero center">
+<div style="font-size:50px">👑</div>
+<h2>IMPERIUM MEMBERSHIP</h2>
+<p>Выбери уровень развития</p>
+</article>
+
+<article>
+<h2>⚔ TRIAL</h2>
+<strong>Бесплатно</strong>
+<p>7 дней доступа к ИИ</p>
+<p>20 запросов в сутки</p>
+</article>
+
+<article>
+<h2>👑 PRO</h2>
+<strong>499 ₽ / месяц</strong>
+<p>100 запросов в сутки</p>
+<p>Персональный наставник</p>
+<button disabled>Скоро</button>
+</article>
+
+<article>
+<h2>💎 ELITE</h2>
+<strong>999 ₽ / месяц</strong>
+<p>300 запросов в сутки</p>
+<button disabled>Скоро</button>
+</article>
+
+<article class="hero">
+<h2>♾ UNLIMITED</h2>
+<strong>1 990 ₽ / месяц</strong>
+<p>Без фиксированного дневного лимита</p>
+<p>С защитой от чрезмерной нагрузки</p>
+<button disabled>Скоро</button>
+</article>
+
+<article id="ownerPlan" hidden>
+<h2>🛡 OWNER</h2>
+<strong>Бесплатно навсегда</strong>
+<p>Без дневного лимита</p>
+<p>Доступ к панели управления</p>
+<button onclick="show('admin');loadAdmin()">Панель владельца</button>
+</article>
+
+<article>
+<small>Цены предварительные. Оплата пока не подключена. ELITE и UNLIMITED находятся в разработке.</small>
+<button class="secondary" onclick="refreshSubscription()">Обновить статус</button>
+<button class="secondary" onclick="show('home')">На главную</button>
+</article>
+
+\`;
+
+document.querySelector('main').append(plans);
+
+const admin=document.createElement('section');
+admin.id='admin';
+admin.hidden=true;
+
+admin.innerHTML=\`
+
+<article class="hero center">
+<div style="font-size:50px">🛡</div>
+<h2>IMPERIUM CONTROL</h2>
+<p>Панель владельца</p>
+</article>
+
+<article>
+<h2>Статистика проекта</h2>
+<div id="adminStats"></div>
+<button onclick="loadAdmin()">Обновить статистику</button>
+<button class="secondary" onclick="show('home')">На главную</button>
+</article>
+
+\`;
+
+document.querySelector('main').append(admin);
+
+const profile=document.createElement('article');
+
+profile.innerHTML=\`
+<h2>Моя подписка</h2>
+<button onclick="show('plans')">Управление подпиской</button>
+<button class="secondary" onclick="refreshSubscription()">Обновить статус</button>
+\`;
+
+document.getElementById('profile').prepend(profile);
+
+}
+
+function updateSubscription(){
+
+if(!subscription)return;
+
+const plan=String(subscription.plan).toUpperCase();
+
+document.getElementById('currentPlan').textContent=plan;
+
+document.getElementById('accountId').textContent=
+'Telegram ID: '+verifiedUserId;
+
+const remaining=Math.max(
+0,
+Number(subscription.expires_at||0)*1000-Date.now()-serverOffset
+);
+
+const days=Math.floor(remaining/86400000);
+const hours=Math.floor(remaining/3600000)%24;
+const minutes=Math.floor(remaining/60000)%60;
+
+document.getElementById('subscriptionTime').textContent=
+subscription.owner?
+'Бессрочный доступ владельца':
+subscription.ai_access&&remaining>0?
+'Осталось: '+days+' дн. '+hours+' ч. '+minutes+' мин.':
+'Доступ к ИИ ограничен';
+
+document.getElementById('requestLimit').textContent=
+subscription.daily_limit===null?
+'♾ Без дневного лимита запросов':
+'Запросов осталось: '+subscription.remaining_today+' / '+subscription.daily_limit;
+
+document.getElementById('ownerPlan').hidden=!subscription.owner;
+
+}
+
+async function refreshSubscription(){
+
+try{
+
+const d=await api('/subscription');
+
+subscription=d.subscription;
+
+serverOffset=Number(subscription.server_time)*1000-Date.now();
+
+updateSubscription();
+
+}catch(e){
+
+document.getElementById('subscriptionTime').textContent=e.message;
+
+}
+
+}
+
+async function loadAdmin(){
+
+const target=document.getElementById('adminStats');
+
+if(!subscription?.owner){
+
+target.textContent='Доступ запрещён';
+return;
+
+}
+
+target.textContent='Загрузка...';
+
+try{
+
+const d=await api('/admin/stats');
+
+target.replaceChildren();
+
+const labels={
+
+users:'Всего пользователей',
+trial_users:'Пробный период',
+pro_users:'PRO подписчики',
+elite_users:'ELITE подписчики',
+unlimited_users:'UNLIMITED подписчики',
+expired_users:'Истёкшие подписки',
+requests_today:'Запросов к ИИ сегодня',
+total_stars:'Получено Telegram Stars'
+
+};
+
+Object.entries(d.stats).forEach(([key,value])=>{
+
+const item=document.createElement('div');
+item.className='item';
+
+const title=document.createElement('p');
+title.textContent=labels[key]||key;
+
+const number=document.createElement('strong');
+number.textContent=String(value);
+
+item.append(title,number);
+target.append(item);
+
+});
+
+}catch(e){
+
+target.textContent=e.message;
+
+}
+
+}
+
+const originalApi=api;
+
+api=async function(path,body={}){
+
+try{
+
+const result=await originalApi(path,body);
+
+if(result.subscription){
+
+subscription=result.subscription;
+
+serverOffset=Number(subscription.server_time)*1000-Date.now();
+
+updateSubscription();
+
+}
+
+return result;
+
+}catch(e){
+
+if(path==='/chat'){
+refreshSubscription();
+}
+
+throw e;
+
+}
+
+};
+
+const originalShow=show;
+
+show=function(page){
+
+if(page==='admin'&&!subscription?.owner){
+
+originalShow('home');
+return;
+
+}
+
+originalShow(page);
+
+if(page==='plans')refreshSubscription();
+
+};
+
+installV7();
+
+subscription=initialSubscription;
+
+serverOffset=Number(subscription.server_time)*1000-Date.now();
+
+updateSubscription();
+
+setInterval(updateSubscription,1000);
+
+setInterval(refreshSubscription,60000);
+
+document.addEventListener('visibilitychange',()=>{
+
+if(!document.hidden)refreshSubscription();
+
+});
+
+`;
+
+const safeJSON=value=>JSON.stringify(value).replace(/</g,'\\u003c');
+
+const initialization=
+'const verifiedUserId='+safeJSON(uid)+';'+
+'const initialSubscription='+safeJSON(auth.subscription)+';';
+
+const end=html.lastIndexOf('</'+'script>');
+
+if(end<0){
+throw new Error('Не удалось обновить исходный файл');
+}
+
+html=html.slice(0,end)+
+'\n'+initialization+'\n'+upgrade+'\n'+
+html.slice(end);
+
+document.open();
+document.write(html);
+document.close();
+
+}catch(e){
+
+document.getElementById('status').textContent=e.message;
+
+}
+
+})();
+</script>
+</body>
+</html>
