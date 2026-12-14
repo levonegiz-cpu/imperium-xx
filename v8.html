@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMPERIUM X 8.0</title>
+</head>
+<body style="background:#0b0b10;color:#e3c36e;font:16px system-ui">
+<div id="loading" style="text-align:center;padding:40px">
+<h1>👑 IMPERIUM X</h1>
+<p>VERSION 8.0</p>
+<p id="status">Загрузка сообщества...</p>
+</div>
+
+<script>
+(async()=>{
+
+try{
+
+const response=await fetch('./v7.html',{
+cache:'no-store'
+});
+
+if(!response.ok){
+throw new Error('Файл v7.html не найден');
+}
+
+let source=await response.text();
+
+const communityCode=String.raw`
+
+let communityState=null;
+let communityBusy=false;
+let chatBusy=false;
+let chatSending=false;
+let rankPeriod='all';
+
+const missionKeys=[
+'business',
+'reading',
+'training',
+'discipline',
+'savings',
+'networking'
+];
+
+function communityButton(text,action){
+const b=node('button',text);
+b.className='secondary';
+b.onclick=action;
+return b;
+}
+
+function installCommunity(){
+
+const style=document.createElement('style');
+
+style.textContent=
+'.community-message{background:#24242c;padding:12px;margin:8px 0;border-radius:12px;overflow-wrap:anywhere;white-space:pre-wrap}'+
+'.community-owner{border:1px solid #e3c36e}'+
+'.community-me{background:#403725}'+
+'.community-name{color:#e3c36e;font-weight:bold;font-size:13px}'+
+'.community-actions{display:flex;gap:6px}'+
+'.community-actions button{font-size:11px;padding:7px}'+
+'.rank-row{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid #333}'+
+'.rank-number{color:#e3c36e;font-size:22px;min-width:32px}'+
+'.rank-info{flex:1;overflow-wrap:anywhere}'+
+'#communityChat{max-height:430px;overflow-y:auto}';
+
+document.head.append(style);
+
+const home=document.getElementById('home');
+
+const card=document.createElement('article');
+card.className='hero';
+
+card.innerHTML=
+'<h2>🌐 IMPERIUM COMMUNITY</h2>'+
+'<p>Развивайся вместе с другими участниками.</p>'+
+'<p id="communityHomeStatus">Загрузка...</p>'+
+'<div class="grid">'+
+'<button onclick="show(\'ranking\')">🏆 Рейтинг</button>'+
+'<button onclick="show(\'community\')">💬 Общий чат</button>'+
+'</div>';
+
+home.insertBefore(card,home.children[1]||null);
+
+const ranking=document.createElement('section');
+
+ranking.id='ranking';
+ranking.hidden=true;
+
+ranking.innerHTML=
+'<article class="hero center">'+
+'<div style="font-size:48px">🏆</div>'+
+'<h2>РЕЙТИНГ ИМПЕРИИ</h2>'+
+'<p>Соревнуйся с другими участниками</p>'+
+'<strong id="myRankXP">0 XP</strong>'+
+'<p id="myRankLevel"></p>'+
+'</article>'+
+'<article>'+
+'<select id="rankPeriod">'+
+'<option value="all">Всё время</option>'+
+'<option value="week">Последние 7 дней</option>'+
+'<option value="month">Последние 30 дней</option>'+
+'</select>'+
+'<button onclick="loadRanking()">Обновить рейтинг</button>'+
+'<div id="rankingList"></div>'+
+'</article>'+
+'<article>'+
+'<h2>Как получить рейтинговый XP?</h2>'+
+'<p>Выполняй стандартные ежедневные миссии.</p>'+
+'<p>До 240 XP в сутки. Сброс лимита в 00:00 UTC.</p>'+
+'<button onclick="show(\'quests\')">⚔ Выполнять миссии</button>'+
+'<button class="secondary" onclick="show(\'community\')">Общий чат</button>'+
+'</article>';
+
+document.querySelector('main').append(ranking);
+
+$('rankPeriod').onchange=()=>{
+rankPeriod=$('rankPeriod').value;
+loadRanking();
+};
+
+const section=document.createElement('section');
+
+section.id='community';
+section.hidden=true;
+
+section.innerHTML=
+'<article class="hero center">'+
+'<div style="font-size:45px">🌐</div>'+
+'<h2>IMPERIUM COMMUNITY</h2>'+
+'<p id="communityStatus">Загрузка...</p>'+
+'</article>'+
+'<article id="communityJoin" hidden>'+
+'<h2>Вступить в сообщество</h2>'+
+'<p>Другие участники увидят твоё имя Telegram, рейтинговый XP, уровень и сообщения.</p>'+
+'<p>Личные финансы, питание и переписка с ИИ не публикуются.</p>'+
+'<button onclick="joinCommunity()">Вступить</button>'+
+'</article>'+
+'<article id="communityRoom" hidden>'+
+'<h2>💬 Общий чат</h2>'+
+'<small>Уважай участников. Запрещены спам, оскорбления, мошенничество и реклама.</small>'+
+'<div id="communityChat"></div>'+
+'<form id="communityForm">'+
+'<textarea id="communityMessage" maxlength="1000" required placeholder="Напиши сообщение..."></textarea>'+
+'<button id="communitySend">Отправить</button>'+
+'</form>'+
+'<p id="chatStatus"></p>'+
+'<button class="secondary" onclick="loadCommunityChat()">Обновить чат</button>'+
+'<button class="secondary" onclick="show(\'ranking\')">🏆 Рейтинг</button>'+
+'<button class="secondary" onclick="leaveCommunity()">Покинуть сообщество</button>'+
+'</article>'+
+'<article id="moderatorEntry" hidden>'+
+'<button onclick="show(\'moderation\')">🛡 Управление сообществом</button>'+
+'</article>';
+
+document.querySelector('main').append(section);
+
+$('communityForm').onsubmit=e=>{
+e.preventDefault();
+sendCommunityMessage();
+};
+
+const moderation=document.createElement('section');
+
+moderation.id='moderation';
+moderation.hidden=true;
+
+moderation.innerHTML=
+'<article class="hero center">'+
+'<h2>🛡 IMPERIUM MODERATION</h2>'+
+'<p>Панель владельца</p>'+
+'</article>'+
+'<article>'+
+'<h2>Жалобы участников</h2>'+
+'<button onclick="loadModeration()">Обновить</button>'+
+'<div id="communityReports"></div>'+
+'</article>'+
+'<article>'+
+'<h2>Заблокированные участники</h2>'+
+'<div id="communityBans"></div>'+
+'</article>'+
+'<button onclick="show(\'community\')">Вернуться в чат</button>';
+
+document.querySelector('main').append(moderation);
+
+const nav=document.querySelector('nav');
+
+const b=node('button','🌐');
+b.dataset.p='community';
+
+b.append(
+document.createElement('br'),
+document.createTextNode('Чат')
+);
+
+b.onclick=()=>show('community');
+
+nav.insertBefore(b,nav.lastElementChild);
+
+const admin=$('admin');
+
+if(admin){
+admin.append(
+communityButton(
+'🛡 Модерация сообщества',
+()=>show('moderation')
+)
+);
+}
+
+$('moderatorEntry').hidden=!subscription?.owner;
+
+}
+
+async function refreshCommunity(){
+
+try{
+
+const d=await api('/community/status');
+
+communityState=d;
+
+$('communityHomeStatus').textContent=
+d.banned?'Доступ ограничен':
+d.joined?'Участник сообщества':
+'Присоединяйся к сообществу';
+
+$('communityStatus').textContent=
+d.banned?'Доступ ограничен':
+d.joined?'Ты участник сообщества':
+'Вступи, чтобы общаться и участвовать в рейтинге';
+
+$('communityJoin').hidden=
+d.joined||d.banned;
+
+$('communityRoom').hidden=
+d.banned||(!d.joined&&!d.owner);
+
+$('myRankXP').textContent=
+(d.progress?.xp||0)+' XP';
+
+$('myRankLevel').textContent=
+'Рейтинговый уровень: '+(d.progress?.level||1);
+
+return d;
+
+}catch(e){
+
+$('communityStatus').textContent=e.message;
+$('communityHomeStatus').textContent=e.message;
+
+return null;
+
+}
+
+}
+
+async function joinCommunity(){
+
+if(communityBusy)return;
+
+if(!confirm(
+'Опубликовать имя Telegram и рейтинговый прогресс в сообществе?'
+))return;
+
+communityBusy=true;
+
+try{
+
+await api('/community/join',{
+confirm:true
+});
+
+await refreshCommunity();
+await loadCommunityChat();
+
+}catch(e){
+
+alert(e.message);
+
+}finally{
+
+communityBusy=false;
+
+}
+
+}
+
+async function leaveCommunity(){
+
+if(communityBusy)return;
+
+if(!confirm(
+'Покинуть сообщество? Твои сообщения будут скрыты, а профиль исчезнет из рейтинга.'
+))return;
+
+communityBusy=true;
+
+try{
+
+await api('/community/leave');
+
+$('communityChat').replaceChildren();
+$('rankingList').replaceChildren();
+
+await refreshCommunity();
+
+}catch(e){
+
+alert(e.message);
+
+}finally{
+
+communityBusy=false;
+
+}
+
+}
+
+async function loadRanking(){
+
+const el=$('rankingList');
+
+el.textContent='Загрузка рейтинга...';
+
+const status=await refreshCommunity();
+
+if(!status||status.banned){
+
+el.textContent='Рейтинг недоступен';
+return;
+
+}
+
+if(!status.joined&&!status.owner){
+
+el.textContent='Вступи в сообщество';
+
+el.append(
+communityButton(
+'Вступить',
+()=>show('community')
+)
+);
+
+return;
+
+}
+
+try{
+
+const d=await api('/leaderboard',{
+period:rankPeriod
+});
+
+el.replaceChildren();
+
+if(!d.ranking.length){
+
+el.textContent='Пока нет участников';
+return;
+
+}
+
+d.ranking.forEach(r=>{
+
+const row=document.createElement('div');
+row.className='rank-row';
+
+const rank=node('div',
+r.rank===1?'🥇':
+r.rank===2?'🥈':
+r.rank===3?'🥉':
+String(r.rank)
+);
+
+rank.className='rank-number';
+
+const info=document.createElement('div');
+info.className='rank-info';
+
+info.append(
+node('b',
+(r.owner?'👑 ':'')+
+r.name+
+(r.is_me?' (ты)':'')
+),
+node('p','LVL '+r.level)
+);
+
+row.append(
+rank,
+info,
+node('strong',r.xp+' XP')
+);
+
+el.append(row);
+
+});
+
+}catch(e){
+
+el.textContent=e.message;
+
+}
+
+}
+
+async function loadCommunityChat(){
+
+if(chatBusy)return;
+
+if(!communityState||
+communityState.banned||
+(!communityState.joined&&!communityState.owner)){
+return;
+}
+
+chatBusy=true;
+
+try{
+
+const d=await api('/community/chat');
+
+const el=$('communityChat');
+
+const atBottom=
+el.scrollHeight-el.scrollTop-el.clientHeight<80;
+
+const previousScroll=el.scrollTop;
+
+el.replaceChildren();
+
+if(!d.messages.length){
+
+el.append(node('p','Пока нет сообщений. Начни общение!'));
+
+}
+
+d.messages.forEach(m=>{
+
+const box=document.createElement('div');
+
+box.className='community-message'+
+(m.owner?' community-owner':'')+
+(m.is_me?' community-me':'');
+
+const name=node('div',
+(m.owner?'👑 OWNER · ':'')+
+m.name+' · LVL '+m.level
+);
+
+name.className='community-name';
+
+const date=node('small',
+new Date(Number(m.created_at)*1000)
+.toLocaleString('ru-RU')
+);
+
+const message=node('div',m.message);
+
+const actions=document.createElement('div');
+actions.className='community-actions';
+
+if(!m.is_me){
+
+actions.append(
+communityButton('Жалоба',()=>reportMessage(m.id))
+);
+
+}
+
+if(m.is_me||subscription?.owner){
+
+actions.append(
+communityButton('Удалить',()=>deleteCommunityMessage(m.id))
+);
+
+}
+
+if(subscription?.owner&&!m.owner){
+
+actions.append(
+communityButton('Бан',()=>banCommunityUser(m.id))
+);
+
+}
+
+box.append(name,date,message,actions);
+
+el.append(box);
+
+});
+
+el.scrollTop=atBottom?
+el.scrollHeight:
+previousScroll;
+
+$('chatStatus').textContent='';
+
+}catch(e){
+
+$('chatStatus').textContent=e.message;
+
+}finally{
+
+chatBusy=false;
+
+}
+
+}
+
+async function sendCommunityMessage(){
+
+if(chatSending)return;
+
+const message=$('communityMessage').value.trim();
+
+if(!message)return;
+
+chatSending=true;
+
+$('communitySend').disabled=true;
+
+try{
+
+await api('/community/send',{message});
+
+$('communityMessage').value='';
+
+await loadCommunityChat();
+
+}catch(e){
+
+$('chatStatus').textContent=e.message;
+
+}finally{
+
+chatSending=false;
+
+$('communitySend').disabled=false;
+
+}
+
+}
+
+async function deleteCommunityMessage(id){
+
+if(!confirm('Удалить сообщение?'))return;
+
+try{
+
+await api('/community/delete',{id});
+
+await loadCommunityChat();
+
+if(!$('moderation').hidden){
+await loadModeration();
+}
+
+}catch(e){
+
+alert(e.message);
+
+}
+
+}
+
+async function reportMessage(id){
+
+const reason=prompt('Причина жалобы:');
+
+if(!reason||!reason.trim())return;
+
+try{
+
+await api('/community/report',{
+id,
+reason:reason.trim().slice(0,300)
+});
+
+alert('Жалоба отправлена владельцу');
+
+}catch(e){
+
+alert(e.message);
+
+}
+
+}
+
+async function banCommunityUser(id){
+
+if(!subscription?.owner)return;
+
+const input=prompt('На сколько дней заблокировать?','7');
+
+if(input===null)return;
+
+const days=Number(input);
+
+if(!Number.isInteger(days)||days<1||days>3650){
+
+alert('Укажи срок от 1 до 3650 дней');
+return;
+
+}
+
+const reason=prompt('Причина блокировки:','Нарушение правил');
+
+if(reason===null)return;
+
+if(!confirm('Заблокировать участника и скрыть все его сообщения?'))return;
+
+try{
+
+await api('/community/ban',{
+message_id:id,
+days,
+reason
+});
+
+await loadCommunityChat();
+
+if(!$('moderation').hidden){
+await loadModeration();
+}
+
+}catch(e){
+
+alert(e.message);
+
+}
+
+}
+
+async function loadModeration(){
+
+if(!subscription?.owner)return;
+
+const reports=$('communityReports');
+const bans=$('communityBans');
+
+reports.textContent='Загрузка...';
+bans.textContent='Загрузка...';
+
+try{
+
+const [r,b]=await Promise.all([
+api('/community/reports'),
+api('/community/bans')
+]);
+
+reports.replaceChildren();
+bans.replaceChildren();
+
+if(!r.reports.length){
+reports.append(node('p','Новых жалоб нет'));
+}
+
+r.reports.forEach(item=>{
+
+const a=document.createElement('div');
+a.className='item';
+
+a.append(
+node('b',item.name),
+node('p',item.message),
+node('p','Причина: '+item.reason),
+communityButton(
+'Удалить сообщение',
+()=>deleteCommunityMessage(item.message_id)
+),
+communityButton(
+'Заблокировать',
+()=>banCommunityUser(item.message_id)
+),
+communityButton(
+'Закрыть жалобу',
+async()=>{
+
+try{
+
+await api('/community/resolve',{
+id:item.id
+});
+
+await loadModeration();
+
+}catch(e){
+
+alert(e.message);
+
+}
+
+}
+)
+);
+
+reports.append(a);
+
+});
+
+if(!b.bans.length){
+bans.append(node('p','Нет активных блокировок'));
+}
+
+b.bans.forEach(item=>{
+
+const a=document.createElement('div');
+a.className='item';
+
+a.append(
+node('b',item.name),
+node('p',item.reason),
+node('p',
+'До '+new Date(
+Number(item.banned_until)*1000
+).toLocaleString('ru-RU')
+),
+communityButton(
+'Разблокировать',
+async()=>{
+
+if(!confirm('Разблокировать участника?'))return;
+
+try{
+
+await api('/community/unban',{
+telegram_id:item.telegram_id
+});
+
+await loadModeration();
+
+}catch(e){
+
+alert(e.message);
+
+}
+
+}
+)
+);
+
+bans.append(a);
+
+});
+
+}catch(e){
+
+reports.textContent=e.message;
+bans.textContent=e.message;
+
+}
+
+}
+
+const previousComplete=complete;
+
+const pendingMissions=new Set();
+
+complete=async function(i){
+
+if(pendingMissions.has(i))return;
+
+resetDay();
+
+if(s.done.includes(i)||!tasks()[i])return;
+
+if(i>=missionKeys.length){
+
+previousComplete(i);
+return;
+
+}
+
+pendingMissions.add(i);
+
+try{
+
+const status=await refreshCommunity();
+
+if(!status){
+
+alert('Не удалось проверить рейтинговый статус. Попробуй ещё раз.');
+return;
+
+}
+
+if(status.joined&&!status.banned){
+
+const d=await api('/xp/earn',{
+mission:missionKeys[i]
+});
+
+if(d.progress){
+
+$('myRankXP').textContent=
+d.progress.xp+' XP';
+
+$('myRankLevel').textContent=
+'Рейтинговый уровень: '+d.progress.level;
+
+}
+
+}
+
+previousComplete(i);
+
+}catch(e){
+
+alert('Миссия не сохранена: '+e.message);
+
+}finally{
+
+pendingMissions.delete(i);
+
+}
+
+};
+
+const previousShowV8=show;
+
+show=function(page){
+
+if(page==='moderation'&&!subscription?.owner){
+
+previousShowV8('home');
+return;
+
+}
+
+previousShowV8(page);
+
+if(page==='community'){
+
+refreshCommunity().then(loadCommunityChat);
+
+}
+
+if(page==='ranking'){
+
+loadRanking();
+
+}
+
+if(page==='moderation'){
+
+loadModeration();
+
+}
+
+};
+
+installCommunity();
+
+document.title='IMPERIUM X 8.0';
+
+const version=document.querySelector('.version');
+
+if(version){
+version.textContent='VERSION 8.0';
+}
+
+refreshCommunity();
+
+setInterval(()=>{
+
+if(!document.hidden&&!$('community').hidden){
+
+loadCommunityChat();
+
+}
+
+},15000);
+
+document.addEventListener('visibilitychange',()=>{
+
+if(!document.hidden){
+
+refreshCommunity().then(()=>{
+
+if(!$('community').hidden){
+
+loadCommunityChat();
+
+}
+
+});
+
+}
+
+});
+
+`;
+
+const marker='installV7();';
+
+const position=source.lastIndexOf(marker);
+
+if(position<0){
+
+throw new Error('Несовместимая версия v7.html');
+
+}
+
+const endMarker='const safeJSON';
+
+const endPosition=source.indexOf(
+endMarker,
+position
+);
+
+if(endPosition<0){
+
+throw new Error('Не найден загрузчик версии 7.0');
+
+}
+
+const templateEnd=source.lastIndexOf(
+'`;',
+endPosition
+);
+
+if(templateEnd<position){
+
+throw new Error('Не найден конец модуля');
+
+}
+
+const escaped=communityCode
+.replace(/\\/g,'\\\\')
+.replace(/`/g,'\\`')
+.replace(/\$\{/g,'\\${');
+
+source=
+source.slice(0,templateEnd)+
+'\n'+escaped+'\n'+
+source.slice(templateEnd);
+
+document.open();
+document.write(source);
+document.close();
+
+}catch(e){
+
+document.getElementById('status')
+.textContent=e.message;
+
+}
+
+})();
+</script>
+</body>
+</html>
