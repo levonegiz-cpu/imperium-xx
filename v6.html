@@ -1,0 +1,1852 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMPERIUM X 6.0</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b10;color:#eee;font:16px system-ui}
+main{max-width:600px;margin:auto;padding:20px 14px 120px}
+h1{text-align:center;color:#e3c36e;letter-spacing:5px;font-size:26px}
+h2{font-size:19px;color:#e3c36e}
+h3{color:#e3c36e;font-size:16px}
+small,p{color:#aaa}
+article{background:#19191f;border:1px solid #403725;border-radius:18px;padding:16px;margin:12px 0}
+button,input,select,textarea{font:inherit;border-radius:10px;padding:12px;margin:5px 0}
+input,select,textarea{width:100%;background:#101014;color:white;border:1px solid #555}
+textarea{min-height:80px;resize:vertical}
+button{background:#e3c36e;color:#17120a;border:0;width:100%;font-weight:bold;cursor:pointer}
+button:disabled{background:#333;color:#aaa}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#19191f;padding:8px 4px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #403725;z-index:10}
+nav button{background:none;color:#aaa;font-size:11px;padding:8px 0;flex:1}
+nav button.active{color:#e3c36e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid article{margin:0}
+strong{color:#e3c36e;font-size:24px}
+progress{width:100%;accent-color:#e3c36e}
+section[hidden]{display:none}
+.center{text-align:center}
+.item{border-bottom:1px solid #333;padding:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.tile{background:#19191f;border:1px solid #403725;color:#e3c36e;min-height:90px}
+.secondary{background:#292930;color:#e3c36e;border:1px solid #655532}
+.chat-message{padding:12px;margin:10px 0;border-radius:12px;background:#24242c;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-user{background:#403725;margin-left:25px}
+.chat-ai{border-left:3px solid #e3c36e;margin-right:15px}
+#chatlog{max-height:450px;overflow-y:auto}
+.gold{color:#e3c36e}
+.version{text-align:center;font-size:11px;letter-spacing:3px;color:#a38b50}
+.hero{background:linear-gradient(145deg,#282219,#141419);border-color:#806b3c}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>IMPERIUM X</h1>
+<div class="version">VERSION 6.0</div>
+<p class="center">ТВОЯ ЖИЗНЬ. ТВОЯ ИМПЕРИЯ.</p>
+
+<section id="home">
+
+<article class="center hero">
+<div style="font-size:50px">👑</div>
+<h2 id="player"></h2>
+<strong id="level"></strong>
+<p id="rank"></p>
+<progress id="xpbar" max="200"></progress>
+<p id="xp"></p>
+<p id="streak"></p>
+<p id="mainGoal"></p>
+</article>
+
+<div class="grid" id="stats"></div>
+
+<article>
+<h2>Прогресс дня</h2>
+<p id="daily"></p>
+<button onclick="show('quests')">⚔ Начать миссии</button>
+</article>
+
+<h2>Центр управления</h2>
+
+<div class="grid">
+<button class="tile" onclick="show('command')">👑<br>Штаб империи</button>
+<button class="tile" onclick="show('ai')">🧠<br>ИИ-наставник</button>
+<button class="tile" onclick="show('memory')">💡<br>Память ИИ</button>
+<button class="tile" onclick="show('report')">📋<br>Доклад дня</button>
+<button class="tile" onclick="show('money')">💰<br>Финансы</button>
+<button class="tile" onclick="show('fitness')">💪<br>Тренировки</button>
+<button class="tile" onclick="show('food')">🥗<br>Питание</button>
+<button class="tile" onclick="show('business')">🏛<br>Бизнес</button>
+<button class="tile" onclick="show('mind')">📚<br>Интеллект</button>
+<button class="tile" onclick="show('rest')">🌙<br>Восстановление</button>
+<button class="tile" onclick="show('analytics')">📊<br>Аналитика</button>
+<button class="tile" onclick="show('awards')">🏆<br>Достижения</button>
+<button class="tile" onclick="show('cloud')">☁️<br>Облачный центр</button>
+<button class="tile" onclick="show('profile')">⚙️<br>Профиль</button>
+</div>
+
+</section>
+
+<section id="quests" hidden>
+
+<article>
+<h2>⚔ Миссии дня</h2>
+<div id="missions"></div>
+</article>
+
+<article>
+<h2>🧠 Умные миссии</h2>
+<p>Персональные задания с учётом твоих целей.</p>
+<button id="generate" onclick="generateMissions()">Создать миссии через ИИ</button>
+<div id="smartmissions"></div>
+</article>
+
+<article>
+<h2>Своя ежедневная миссия</h2>
+<form id="taskform">
+<input id="taskname" required maxlength="100" placeholder="Название задания">
+<select id="category"></select>
+<button>Добавить миссию</button>
+</form>
+</article>
+
+</section>
+
+<section id="command" hidden>
+
+<article class="center hero">
+<div style="font-size:55px">👑</div>
+<h2>ШТАБ ИМПЕРИИ</h2>
+<p>Стратегический центр управления</p>
+<strong id="commandlevel"></strong>
+<p id="commandgoal"></p>
+</article>
+
+<article>
+<h2>Стратегические операции</h2>
+
+<button onclick="commandAI('Разработай реалистичную стратегию достижения моей главной цели на ближайшие 90 дней')">🎯 Стратегия на 90 дней</button>
+
+<button onclick="commandAI('Проанализируй мои бизнес-проекты и предложи приоритеты развития')">🏛 Развитие бизнеса</button>
+
+<button onclick="commandAI('Предложи план увеличения чистой прибыли с измеримыми шагами')">💰 Увеличение капитала</button>
+
+<button onclick="commandAI('Помоги развить лидерство, уверенность, дисциплину и навыки переговоров')">👑 Развитие личности</button>
+
+<button onclick="commandAI('Проанализируй мои цели и найди основные риски и слабые места')">🛡 Анализ рисков</button>
+
+<button class="secondary" onclick="show('quests')">⚔ Управление миссиями</button>
+
+<button class="secondary" onclick="show('report')">📊 Доклад дня</button>
+</article>
+
+</section>
+
+<section id="money" hidden>
+
+<article>
+<h2>💰 Финансовый центр</h2>
+<strong id="balance"></strong>
+<p id="totals"></p>
+
+<form id="moneyform">
+<select id="kind">
+<option value="income">Доход</option>
+<option value="expense">Расход</option>
+</select>
+<input id="amount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="Сумма, ₽">
+<input id="note" maxlength="100" placeholder="Описание">
+<button>Добавить операцию</button>
+</form>
+<button class="secondary" onclick="commandAI('Проанализируй мои учтённые доходы и расходы. Предложи способы улучшения финансового положения')">Анализ финансов от ИИ</button>
+</article>
+
+<article>
+<h2>Цель накоплений</h2>
+<form id="goalform">
+<input id="target" type="number" min="1" max="1000000000000" required placeholder="Цель, ₽">
+<button>Сохранить цель</button>
+</form>
+<progress id="goalbar" max="100"></progress>
+<p id="goaltext"></p>
+</article>
+
+<article>
+<h2>История операций</h2>
+<div id="history"></div>
+</article>
+
+</section>
+
+<section id="fitness" hidden>
+
+<article class="center">
+<h2>💪 Физическое развитие</h2>
+<strong id="workoutCount">0</strong>
+<p>Записей упражнений</p>
+<button onclick="coach('trainer','Составь программу домашних тренировок с гантелями и штангой для набора мышечной массы')">Получить программу от ИИ</button>
+</article>
+
+<article>
+<h2>Записать упражнение</h2>
+<form id="workoutform">
+
+<input id="exercise" list="exercises" required maxlength="100" placeholder="Упражнение">
+
+<datalist id="exercises">
+<option value="Отжимания">
+<option value="Приседания">
+<option value="Жим штанги">
+<option value="Жим гантелей">
+<option value="Подъём на бицепс">
+<option value="Тяга гантелей">
+<option value="Подтягивания">
+<option value="Пресс">
+</datalist>
+
+<div class="grid">
+<input id="sets" type="number" min="1" max="30" required placeholder="Подходы">
+<input id="reps" type="number" min="1" max="200" required placeholder="Повторения">
+</div>
+
+<input id="weight" type="number" min="0" max="500" step="0.5" required placeholder="Вес, кг">
+<button>Записать +20 XP</button>
+
+</form>
+</article>
+
+<article>
+<h2>Контроль массы тела</h2>
+<strong id="currentWeight">—</strong>
+<p id="weightProgress"></p>
+
+<form id="weightform">
+<input id="bodyweight" type="number" min="20" max="350" step="0.1" required placeholder="Текущий вес, кг">
+<button>Записать вес</button>
+</form>
+
+<form id="weightgoalform">
+<input id="weightgoal" type="number" min="20" max="350" step="0.1" required placeholder="Желаемый вес, кг">
+<button class="secondary">Сохранить цель веса</button>
+</form>
+
+<div id="weightHistory"></div>
+</article>
+
+<article>
+<h2>История тренировок</h2>
+<div id="workoutHistory"></div>
+</article>
+
+</section>
+
+<section id="food" hidden>
+
+<article class="center">
+<h2>🥗 Центр питания</h2>
+<strong id="caloriesToday">0 ккал</strong>
+<p id="macrosToday"></p>
+<progress id="calorieBar" max="100"></progress>
+<p id="calorieProgress"></p>
+<button onclick="coach('nutrition','Помоги составить рацион для здорового набора мышечной массы. Сначала уточни мои параметры и ограничения.')">Рацион от ИИ</button>
+</article>
+
+<article>
+<h2>Добавить приём пищи</h2>
+<form id="foodform">
+
+<select id="meal">
+<option>Завтрак</option>
+<option>Обед</option>
+<option>Ужин</option>
+<option>Перекус</option>
+</select>
+
+<input id="foodname" required maxlength="100" placeholder="Название блюда">
+<input id="calories" type="number" min="0" max="5000" required placeholder="Калории, ккал">
+<input id="protein" type="number" min="0" max="500" step="0.1" required placeholder="Белки, г">
+<input id="fat" type="number" min="0" max="500" step="0.1" required placeholder="Жиры, г">
+<input id="carbs" type="number" min="0" max="1000" step="0.1" required placeholder="Углеводы, г">
+
+<button>Добавить питание</button>
+</form>
+</article>
+
+<article>
+<h2>Дневная цель калорий</h2>
+<form id="calorieform">
+<input id="calorieTarget" type="number" min="1" max="10000" required placeholder="Цель, ккал">
+<button>Сохранить</button>
+</form>
+<small>Установи индивидуальную цель с учётом возраста, веса и активности.</small>
+</article>
+
+<article>
+<h2>Питание сегодня</h2>
+<div id="foodHistory"></div>
+</article>
+
+</section>
+
+<section id="business" hidden>
+
+<article class="center">
+<h2>🏛 Бизнес-империя</h2>
+<strong id="projectCount">0</strong>
+<p>Активных проектов</p>
+<button onclick="coach('business','Помоги найти реалистичные способы развития моего бизнеса и увеличения чистой прибыли')">Бизнес-наставник</button>
+</article>
+
+<article>
+<h2>Новый проект</h2>
+<form id="projectform">
+<input id="projectname" maxlength="100" required placeholder="Название проекта">
+<textarea id="projectdesc" maxlength="500" placeholder="Описание и следующий шаг"></textarea>
+<input id="projectbudget" type="number" min="0" max="1000000000" required placeholder="Бюджет, ₽">
+<button>Создать проект</button>
+</form>
+</article>
+
+<article>
+<h2>Мои проекты</h2>
+<div id="projects"></div>
+</article>
+
+<article>
+<h2>Банк бизнес-идей</h2>
+<form id="ideaform">
+<textarea id="ideaname" required maxlength="500" placeholder="Запиши интересную идею"></textarea>
+<button>Сохранить идею</button>
+</form>
+<div id="ideas"></div>
+</article>
+
+</section>
+
+<section id="mind" hidden>
+
+<article class="center">
+<h2>📚 Развитие интеллекта</h2>
+<strong id="readingTotal">0</strong>
+<p>Страниц прочитано</p>
+<button onclick="coach('mentor','Предложи план развития интеллекта, лидерства и предпринимательских навыков')">План развития от ИИ</button>
+</article>
+
+<article>
+<h2>Дневник знаний</h2>
+<form id="readingform">
+<input id="book" required maxlength="100" placeholder="Книга или курс">
+<input id="pages" type="number" min="0" max="1000" required placeholder="Прочитано страниц">
+<textarea id="lesson" maxlength="500" placeholder="Что нового узнал?"></textarea>
+<button>Записать +20 XP</button>
+</form>
+</article>
+
+<article>
+<h2>Мои знания</h2>
+<div id="readingHistory"></div>
+</article>
+
+</section>
+
+<section id="rest" hidden>
+
+<article>
+<h2>🌙 Восстановление</h2>
+<form id="restform">
+<input id="sleep" type="number" min="0" max="24" step="0.5" required placeholder="Сколько часов спал">
+
+<select id="energy">
+<option value="1">Энергия: 1 из 5</option>
+<option value="2">Энергия: 2 из 5</option>
+<option value="3" selected>Энергия: 3 из 5</option>
+<option value="4">Энергия: 4 из 5</option>
+<option value="5">Энергия: 5 из 5</option>
+</select>
+
+<textarea id="restnote" maxlength="300" placeholder="Самочувствие"></textarea>
+<button>Сохранить состояние</button>
+</form>
+</article>
+
+<article>
+<h2>История восстановления</h2>
+<div id="restHistory"></div>
+</article>
+
+</section>
+
+<section id="ai" hidden>
+
+<article class="center hero">
+<div style="font-size:45px">🧠</div>
+<h2>IMPERIUM AI 6.0</h2>
+<p>Твой персональный интеллект</p>
+<small id="aistatus">Ожидание подключения</small>
+</article>
+
+<article>
+<h2>Режим наставника</h2>
+
+<select id="aimode">
+<option value="mentor">👑 Личный наставник</option>
+<option value="business">💰 Бизнес-наставник</option>
+<option value="trainer">💪 Персональный тренер</option>
+<option value="nutrition">🥗 Помощник по питанию</option>
+</select>
+
+<label>
+<input id="useProfile" type="checkbox" checked style="width:auto">
+Учитывать мои показатели
+</label>
+
+<div id="chatlog">
+<div class="chat-message chat-ai">Привет! Я IMPERIUM AI. Готов помочь тебе развивать бизнес, дисциплину, интеллект и физическую форму.</div>
+</div>
+
+<form id="aiform">
+<textarea id="aimessage" maxlength="1500" required placeholder="Напиши сообщение..."></textarea>
+<button id="sendai">Отправить</button>
+</form>
+
+<button class="secondary" onclick="commandAI('Составь мой план развития на сегодня')">План на сегодня</button>
+
+<button class="secondary" onclick="coach('business','Предложи одну бизнес-идею и способ проверить спрос')">Новая бизнес-идея</button>
+
+<button class="secondary" onclick="show('memory')">Управление памятью</button>
+
+<button class="secondary" onclick="loadHistory(true)">Обновить историю</button>
+
+<small>ИИ может ошибаться. История общения хранится на сервере. Не отправляй пароли, банковские данные и секретные ключи.</small>
+</article>
+
+</section>
+
+<section id="memory" hidden>
+
+<article class="center hero">
+<div style="font-size:45px">💡</div>
+<h2>Долгосрочная память</h2>
+<p>Важные сведения для твоего наставника</p>
+</article>
+
+<article>
+<h2>Добавить воспоминание</h2>
+
+<form id="memoryform">
+
+<select id="memorycategory">
+<option>Цели</option>
+<option>Бизнес</option>
+<option>Финансы</option>
+<option>Развитие</option>
+<option>Тренировки</option>
+<option>Предпочтения</option>
+<option>Другое</option>
+</select>
+
+<textarea id="memorytext" maxlength="500" required placeholder="Что должен помнить наставник?"></textarea>
+
+<button>Запомнить</button>
+</form>
+
+<p id="memorystatus"></p>
+</article>
+
+<article>
+<h2>Сохранённые сведения</h2>
+<button class="secondary" onclick="loadMemory()">Обновить память</button>
+<div id="memorylist"></div>
+</article>
+
+<article>
+<h2>Конфиденциальность</h2>
+<button class="secondary" onclick="clearMemory()">Очистить память и историю ИИ</button>
+<small>Удаляет серверные воспоминания и переписку. Действие необратимо.</small>
+</article>
+
+</section>
+
+<section id="cloud" hidden>
+
+<article class="center hero">
+<div style="font-size:45px">☁️</div>
+<h2>Облачный центр</h2>
+<p id="cloudstatus">Готов к подключению</p>
+</article>
+
+<article>
+<h2>Резервное копирование</h2>
+
+<button onclick="saveCloud()">☁️ Сохранить в облако</button>
+
+<button class="secondary" onclick="loadCloud()">⬇️ Восстановить из облака</button>
+
+<button class="secondary" onclick="backup()">📁 Скачать резервную копию</button>
+
+<button class="secondary" onclick="restoreLocal()">Вернуть данные до восстановления</button>
+
+<p>В облаке сохраняются миссии, опыт, финансы, профиль, тренировки, питание и бизнес-проекты.</p>
+
+<small>Сохранение ручное. Перед заменой локальных данных создаётся дополнительная копия.</small>
+</article>
+
+</section>
+
+<section id="report" hidden>
+
+<article class="center hero">
+<div style="font-size:45px">📋</div>
+<h2>Ежедневный доклад</h2>
+<p id="reportdate"></p>
+</article>
+
+<article>
+<h2>Текущие показатели</h2>
+<div id="reportstats"></div>
+
+<button onclick="dailyReport()">Получить анализ от ИИ</button>
+</article>
+
+</section>
+
+<section id="analytics" hidden>
+
+<article>
+<h2>📊 Аналитика развития</h2>
+<div id="analyticsData"></div>
+<button onclick="dailyReport()">Анализ от наставника</button>
+</article>
+
+</section>
+
+<section id="awards" hidden>
+
+<article>
+<h2>🏆 Достижения</h2>
+<div id="badges"></div>
+</article>
+
+<article>
+<h2>Совет дня</h2>
+<p id="advice">Выбери одну важную задачу и доведи её до результата.</p>
+<button onclick="tip()">Новый совет</button>
+<small>Готовые советы, не ИИ.</small>
+</article>
+
+</section>
+
+<section id="profile" hidden>
+
+<article>
+<h2>⚙️ Профиль</h2>
+
+<form id="profileform">
+<input id="nickname" maxlength="40" required placeholder="Имя">
+<input id="personalgoal" maxlength="200" placeholder="Главная цель">
+<button>Сохранить</button>
+</form>
+
+<p id="saved"></p>
+</article>
+
+<article>
+<h2>Данные и настройки</h2>
+
+<button onclick="show('cloud')">☁️ Облачный центр</button>
+
+<button class="secondary" onclick="show('memory')">🧠 Память наставника</button>
+
+<button class="secondary" onclick="backup()">Экспорт моих данных</button>
+
+<p>Локальные данные сохраняются на устройстве. ИИ-запросы и облачные копии отправляются на сервер Cloudflare.</p>
+
+<small>IMPERIUM X 6.0</small>
+</article>
+
+</section>
+
+</main>
+
+<nav>
+<button data-p="home" onclick="show('home')">👑<br>Главная</button>
+<button data-p="quests" onclick="show('quests')">⚔<br>Миссии</button>
+<button data-p="ai" onclick="show('ai')">🧠<br>ИИ</button>
+<button data-p="money" onclick="show('money')">₽<br>Финансы</button>
+<button data-p="profile" onclick="show('profile')">⚙<br>Профиль</button>
+</nav>
+
+<script>
+
+const $=id=>document.getElementById(id);
+const tg=window.Telegram?.WebApp;
+
+tg?.ready();
+tg?.expand();
+
+const AI_SERVER='https://imperium-ai.levonegiz.workers.dev';
+
+const cats=[
+'💰 Капитал',
+'🧠 Интеллект',
+'💪 Сила',
+'🔥 Дисциплина',
+'👑 Влияние',
+'🏛 Империя'
+];
+
+const base=[
+['Изучить бизнес-возможность',50,5],
+['Прочитать 10 страниц книги',30,1],
+['Тренировка 30 минут',40,2],
+['Выполнить главную задачу дня',50,3],
+['Пополнить накопления',30,0],
+['Развить полезный контакт',40,4]
+];
+
+function day(d=new Date()){
+return [
+d.getFullYear(),
+String(d.getMonth()+1).padStart(2,'0'),
+String(d.getDate()).padStart(2,'0')
+].join('-');
+}
+
+const defaults={
+xp:0,
+stats:[0,0,0,0,0,0],
+done:[],
+date:day(),
+total:0,
+name:tg?.initDataUnsafe?.user?.first_name||'Игрок',
+goal:'',
+custom:[],
+days:[],
+transactions:[],
+target:0,
+workouts:[],
+weights:[],
+weightTarget:0,
+foods:[],
+calorieGoal:0,
+projects:[],
+ideas:[],
+reading:[],
+rest:[]
+};
+
+const arrayKeys=[
+'stats','done','custom','days','transactions',
+'workouts','weights','foods','projects',
+'ideas','reading','rest'
+];
+
+let old={};
+
+try{
+old=JSON.parse(localStorage.getItem('imperiumX')||'{}')||{};
+}catch{}
+
+let s={...structuredClone(defaults),...old};
+
+function normalize(){
+for(const k of arrayKeys){
+if(!Array.isArray(s[k]))s[k]=[];
+}
+
+if(s.stats.length!==6)s.stats=[0,0,0,0,0,0];
+
+for(const k of ['xp','total','target','weightTarget','calorieGoal']){
+if(!Number.isFinite(s[k]))s[k]=0;
+}
+
+if(s.date===new Date().toDateString())s.date=day();
+}
+
+normalize();
+
+function save(){
+try{
+localStorage.setItem('imperiumX',JSON.stringify(s));
+return true;
+}catch{
+$('saved').textContent='Хранилище недоступно';
+return false;
+}
+}
+
+function resetDay(){
+if(s.date!==day()){
+s.date=day();
+s.done=[];
+}
+}
+
+function streak(){
+let d=new Date(),n=0;
+if(!s.days.includes(day(d)))d.setDate(d.getDate()-1);
+while(s.days.includes(day(d))){
+n++;
+d.setDate(d.getDate()-1);
+}
+return n;
+}
+
+function earn(xp,category){
+s.xp+=xp;
+s.stats[category]++;
+if(!s.days.includes(day()))s.days.push(day());
+save();
+}
+
+function tasks(){
+return [...base,...s.custom];
+}
+
+function complete(i){
+resetDay();
+if(s.done.includes(i)||!tasks()[i])return;
+let t=tasks()[i];
+s.done.push(i);
+s.total++;
+earn(t[1],t[2]);
+render();
+}
+
+function show(p){
+document.querySelectorAll('main section').forEach(e=>{
+e.hidden=e.id!==p;
+});
+
+document.querySelectorAll('nav button').forEach(e=>{
+e.classList.toggle('active',e.dataset.p===p);
+});
+
+window.scrollTo(0,0);
+render();
+
+if(p==='ai'){
+checkAI();
+loadHistory();
+}
+
+if(p==='memory')loadMemory();
+}
+
+function node(tag,text){
+let e=document.createElement(tag);
+e.textContent=text;
+return e;
+}
+
+function rub(n){
+return Number(n).toLocaleString('ru-RU',{
+style:'currency',
+currency:'RUB'
+});
+}
+
+function list(id,items,format){
+const el=$(id);
+el.replaceChildren();
+
+if(!items.length){
+el.append(node('p','Пока нет записей'));
+return;
+}
+
+items.slice().reverse().forEach(t=>{
+let a=node('div',format(t));
+a.className='item';
+el.append(a);
+});
+}
+
+function finance(){
+let inc=0,exp=0;
+
+s.transactions.forEach(t=>{
+if(t.kind==='income')inc+=t.cents;
+else exp+=t.cents;
+});
+
+return {
+income:inc/100,
+expense:exp/100,
+balance:(inc-exp)/100
+};
+}
+
+function context(){
+resetDay();
+
+const f=finance();
+const today=day();
+
+return {
+name:s.name,
+goal:s.goal,
+level:Math.floor(s.xp/200)+1,
+xp:s.xp,
+income:f.income,
+expense:f.expense,
+balance:f.balance,
+incomeToday:s.transactions.filter(t=>t.date===today&&t.kind==='income').reduce((a,t)=>a+t.cents,0)/100,
+expenseToday:s.transactions.filter(t=>t.date===today&&t.kind==='expense').reduce((a,t)=>a+t.cents,0)/100,
+missionsToday:s.done.length,
+missionsTotal:tasks().length,
+workoutsToday:s.workouts.filter(t=>t.date===today).length,
+weight:s.weights.at(-1)?.value||null,
+weightTarget:s.weightTarget,
+caloriesToday:s.foods.filter(t=>t.date===today).reduce((a,t)=>a+t.calories,0),
+calorieGoal:s.calorieGoal,
+projects:s.projects.filter(t=>!t.done).slice(-5).map(t=>t.name),
+rest:s.rest.find(t=>t.date===today)||null
+};
+}
+
+function render(){
+
+resetDay();
+
+let l=Math.floor(s.xp/200)+1;
+
+$('player').textContent=s.name;
+$('level').textContent='LVL '+l;
+
+$('rank').textContent=
+l>=100?'IMPERIUM X':
+l>=75?'Император':
+l>=50?'Властелин':
+l>=30?'Лидер':
+l>=20?'Стратег':
+l>=10?'Воин':'Новичок';
+
+$('xpbar').value=s.xp%200;
+$('xp').textContent=s.xp%200+' / 200 XP';
+$('streak').textContent='🔥 Серия: '+streak()+' дн.';
+$('mainGoal').textContent=s.goal?'🎯 '+s.goal:'';
+
+$('stats').replaceChildren();
+
+cats.forEach((c,i)=>{
+let a=node('article',c);
+a.append(document.createElement('br'),node('strong',s.stats[i]));
+$('stats').append(a);
+});
+
+$('daily').textContent=s.done.length+' из '+tasks().length+' миссий';
+
+$('missions').replaceChildren();
+
+tasks().forEach((t,i)=>{
+let a=node('div',t[0]+' · +'+t[1]+' XP');
+a.className='item';
+
+let b=node('button',s.done.includes(i)?'✓ Выполнено':'Выполнить');
+
+b.disabled=s.done.includes(i);
+b.onclick=()=>complete(i);
+
+a.append(b);
+$('missions').append(a);
+});
+
+let f=finance();
+let bal=f.balance;
+
+$('balance').textContent=rub(bal);
+$('totals').textContent='Доходы '+rub(f.income)+' · Расходы '+rub(f.expense);
+
+$('goalbar').value=s.target?Math.max(0,Math.min(100,bal/s.target*100)):0;
+
+$('goaltext').textContent=s.target?
+rub(Math.max(0,bal))+' из '+rub(s.target):
+'Цель пока не задана';
+
+list('history',s.transactions,t=>
+t.date+' · '+(t.kind==='income'?'+':'−')+
+rub(t.cents/100)+' · '+t.note);
+
+$('workoutCount').textContent=s.workouts.length;
+
+list('workoutHistory',s.workouts,t=>
+t.date+' · '+t.exercise+'\n'+t.sets+' × '+t.reps+' · '+t.weight+' кг');
+
+let lastWeight=s.weights.at(-1);
+
+$('currentWeight').textContent=lastWeight?lastWeight.value+' кг':'—';
+
+$('weightProgress').textContent=s.weightTarget?'Цель: '+s.weightTarget+' кг':'Цель веса не задана';
+
+list('weightHistory',s.weights,t=>t.date+' · '+t.value+' кг');
+
+let todayFood=s.foods.filter(t=>t.date===day());
+
+let kcal=todayFood.reduce((a,t)=>a+t.calories,0);
+let protein=todayFood.reduce((a,t)=>a+t.protein,0);
+let fat=todayFood.reduce((a,t)=>a+t.fat,0);
+let carbs=todayFood.reduce((a,t)=>a+t.carbs,0);
+
+$('caloriesToday').textContent=kcal+' ккал';
+
+$('macrosToday').textContent=
+'Б '+protein.toFixed(1)+' г · Ж '+fat.toFixed(1)+' г · У '+carbs.toFixed(1)+' г';
+
+$('calorieBar').value=s.calorieGoal?
+Math.min(100,kcal/s.calorieGoal*100):0;
+
+$('calorieProgress').textContent=s.calorieGoal?
+kcal+' / '+s.calorieGoal+' ккал':'Цель калорий не задана';
+
+list('foodHistory',todayFood,t=>
+t.meal+' · '+t.name+'\n'+t.calories+' ккал · Б '+t.protein+' · Ж '+t.fat+' · У '+t.carbs);
+
+$('projectCount').textContent=s.projects.filter(t=>!t.done).length;
+
+$('projects').replaceChildren();
+
+s.projects.forEach(t=>{
+let a=node('div',
+(t.done?'✓ ':'🏛 ')+t.name+
+'\n'+t.desc+'\nБюджет: '+rub(t.budget));
+
+a.className='item';
+
+let b=node('button',t.done?'Завершён':'Завершить проект');
+
+b.disabled=Boolean(t.done);
+
+b.onclick=()=>{
+if(t.done)return;
+t.done=true;
+earn(100,5);
+render();
+};
+
+a.append(b);
+$('projects').append(a);
+});
+
+list('ideas',s.ideas,t=>t.date+' · '+t.text);
+
+let pages=s.reading.reduce((a,t)=>a+t.pages,0);
+
+$('readingTotal').textContent=pages;
+
+list('readingHistory',s.reading,t=>
+t.date+' · '+t.book+'\n'+t.pages+' стр. · '+t.lesson);
+
+list('restHistory',s.rest,t=>
+t.date+' · Сон '+t.sleep+' ч · Энергия '+t.energy+'/5\n'+t.note);
+
+$('badges').replaceChildren();
+
+[
+['Первый шаг',s.total>=1],
+['10 миссий',s.total>=10],
+['7 дней подряд',streak()>=7],
+['Воин',l>=10],
+['Стратег',l>=20],
+['Цель накоплений',s.target>0&&bal>=s.target],
+['10 упражнений',s.workouts.length>=10],
+['100 страниц',pages>=100],
+['Первый завершённый проект',s.projects.some(t=>t.done)]
+].forEach(a=>{
+$('badges').append(node('p',(a[1]?'🏅 ':'🔒 ')+a[0]));
+});
+
+$('analyticsData').replaceChildren();
+
+[
+['Общий опыт',s.xp+' XP'],
+['Уровень',l],
+['Выполнено миссий',s.total],
+['Серия активности',streak()+' дн.'],
+['Учтённый баланс',rub(bal)],
+['Записей упражнений',s.workouts.length],
+['Масса тела',lastWeight?lastWeight.value+' кг':'Нет данных'],
+['Калории сегодня',kcal],
+['Бизнес-проекты',s.projects.length],
+['Бизнес-идеи',s.ideas.length],
+['Прочитано страниц',pages]
+].forEach(a=>{
+let e=node('div',a[0]+': '+a[1]);
+e.className='item';
+$('analyticsData').append(e);
+});
+
+$('commandlevel').textContent='LVL '+l;
+$('commandgoal').textContent=s.goal||'Установи главную цель в профиле';
+
+renderReport();
+save();
+}
+
+cats.forEach((c,i)=>{
+let o=node('option',c);
+o.value=i;
+$('category').append(o);
+});
+
+$('taskform').onsubmit=e=>{
+e.preventDefault();
+let n=$('taskname').value.trim();
+if(!n)return;
+s.custom.push([n,30,Number($('category').value)]);
+e.target.reset();
+render();
+};
+
+$('moneyform').onsubmit=e=>{
+e.preventDefault();
+
+let cents=Math.round(Number($('amount').value)*100);
+
+if(!Number.isSafeInteger(cents)||cents<=0)return;
+
+s.transactions.push({
+kind:$('kind').value,
+cents,
+note:$('note').value.trim(),
+date:day()
+});
+
+e.target.reset();
+render();
+};
+
+$('goalform').onsubmit=e=>{
+e.preventDefault();
+s.target=Number($('target').value);
+render();
+};
+
+$('workoutform').onsubmit=e=>{
+e.preventDefault();
+
+let exercise=$('exercise').value.trim();
+if(!exercise)return;
+
+s.workouts.push({
+exercise,
+sets:Number($('sets').value),
+reps:Number($('reps').value),
+weight:Number($('weight').value),
+date:day()
+});
+
+earn(20,2);
+e.target.reset();
+render();
+};
+
+$('weightform').onsubmit=e=>{
+e.preventDefault();
+
+s.weights=s.weights.filter(t=>t.date!==day());
+
+s.weights.push({
+value:Number($('bodyweight').value),
+date:day()
+});
+
+e.target.reset();
+render();
+};
+
+$('weightgoalform').onsubmit=e=>{
+e.preventDefault();
+s.weightTarget=Number($('weightgoal').value);
+render();
+};
+
+$('foodform').onsubmit=e=>{
+e.preventDefault();
+
+let name=$('foodname').value.trim();
+if(!name)return;
+
+s.foods.push({
+meal:$('meal').value,
+name,
+calories:Number($('calories').value),
+protein:Number($('protein').value),
+fat:Number($('fat').value),
+carbs:Number($('carbs').value),
+date:day()
+});
+
+e.target.reset();
+render();
+};
+
+$('calorieform').onsubmit=e=>{
+e.preventDefault();
+s.calorieGoal=Number($('calorieTarget').value);
+render();
+};
+
+$('projectform').onsubmit=e=>{
+e.preventDefault();
+
+let name=$('projectname').value.trim();
+if(!name)return;
+
+s.projects.push({
+name,
+desc:$('projectdesc').value.trim(),
+budget:Number($('projectbudget').value),
+done:false,
+date:day()
+});
+
+e.target.reset();
+render();
+};
+
+$('ideaform').onsubmit=e=>{
+e.preventDefault();
+
+let text=$('ideaname').value.trim();
+if(!text)return;
+
+s.ideas.push({text,date:day()});
+
+e.target.reset();
+render();
+};
+
+$('readingform').onsubmit=e=>{
+e.preventDefault();
+
+let book=$('book').value.trim();
+if(!book)return;
+
+s.reading.push({
+book,
+pages:Number($('pages').value),
+lesson:$('lesson').value.trim(),
+date:day()
+});
+
+earn(20,1);
+e.target.reset();
+render();
+};
+
+$('restform').onsubmit=e=>{
+e.preventDefault();
+
+s.rest=s.rest.filter(t=>t.date!==day());
+
+s.rest.push({
+sleep:Number($('sleep').value),
+energy:Number($('energy').value),
+note:$('restnote').value.trim(),
+date:day()
+});
+
+e.target.reset();
+render();
+};
+
+$('profileform').onsubmit=e=>{
+e.preventDefault();
+s.name=$('nickname').value.trim()||'Игрок';
+s.goal=$('personalgoal').value.trim();
+render();
+$('saved').textContent='Профиль сохранён';
+};
+
+function tip(){
+let a=[
+'Сделай один конкретный шаг к цели.',
+'Запланируй время для отдыха.',
+'Проверь доходы и расходы за неделю.',
+'Выбери навык, который поможет твоему бизнесу.',
+'Проверяй спрос перед вложением денег.',
+'Сравнивай свои результаты с предыдущей неделей.'
+];
+
+$('advice').textContent=a[Math.floor(Math.random()*a.length)];
+}
+
+function backup(){
+const blob=new Blob(
+[JSON.stringify(s,null,2)],
+{type:'application/json'}
+);
+
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download='imperium-backup-'+day()+'.json';
+document.body.append(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+// SERVER API
+
+async function api(path,body={}){
+if(!tg?.initData){
+throw new Error('Открой приложение через Telegram');
+}
+
+const controller=new AbortController();
+const timeout=setTimeout(()=>controller.abort(),90000);
+
+try{
+
+const r=await fetch(AI_SERVER+path,{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({
+...body,
+initData:tg.initData
+}),
+signal:controller.signal
+});
+
+let data;
+
+try{
+data=await r.json();
+}catch{
+throw new Error('Некорректный ответ сервера: '+r.status);
+}
+
+if(!r.ok||data.success===false){
+throw new Error(data.error||'Ошибка сервера '+r.status);
+}
+
+return data;
+
+}finally{
+clearTimeout(timeout);
+}
+}
+
+// AI
+
+let aiBusy=false;
+let historyBusy=false;
+let historyLoaded=false;
+let historyPromise=null;
+
+async function checkAI(){
+try{
+await api('/auth');
+$('aistatus').textContent='🟢 Авторизация успешна';
+return true;
+}catch(e){
+$('aistatus').textContent='🔴 '+e.message;
+return false;
+}
+}
+
+function addChat(text,type){
+let div=node('div',text);
+div.className='chat-message chat-'+type;
+$('chatlog').append(div);
+$('chatlog').scrollTop=$('chatlog').scrollHeight;
+return div;
+}
+
+const modes={
+mentor:'Ты личный наставник. Помогай развивать дисциплину, интеллект и уверенность.',
+business:'Ты бизнес-наставник. Анализируй спрос, расходы, риски и прибыль. Не выдумывай рыночные данные.',
+trainer:'Ты помощник по тренировкам. Учитывай подготовку, ограничения и восстановление.',
+nutrition:'Ты помощник по питанию. Предлагай сбалансированный рацион. Уточняй индивидуальные параметры.'
+};
+
+function loadHistory(force=false){
+
+if(historyBusy)return historyPromise;
+
+if(aiBusy||(!force&&historyLoaded)){
+return Promise.resolve();
+}
+
+historyBusy=true;
+$('sendai').disabled=true;
+
+historyPromise=(async()=>{
+
+try{
+
+const d=await api('/history');
+
+if(!Array.isArray(d.messages)){
+throw new Error('История недоступна');
+}
+
+$('chatlog').replaceChildren();
+
+if(!d.messages.length){
+addChat('Привет! Я IMPERIUM AI. Чем займёмся сегодня?','ai');
+}
+
+d.messages.forEach(m=>{
+
+if(m.role!=='user'&&m.role!=='assistant')return;
+
+let text=String(m.content||'');
+
+if(m.role==='user'&&text.includes('Запрос пользователя: ')){
+text=text.split('Запрос пользователя: ').pop();
+text=text.split('\nПоказатели пользователя: ')[0];
+}
+
+addChat(text,m.role==='user'?'user':'ai');
+
+});
+
+historyLoaded=true;
+
+}catch(e){
+$('aistatus').textContent='История: '+e.message;
+}finally{
+historyBusy=false;
+$('sendai').disabled=aiBusy;
+}
+
+})();
+
+return historyPromise;
+}
+
+async function askAI(message){
+
+message=String(message).trim();
+
+if(!message||message.length>1500||aiBusy)return;
+
+if(historyBusy)await historyPromise;
+
+if(aiBusy)return;
+
+aiBusy=true;
+$('sendai').disabled=true;
+
+let waiting;
+
+try{
+
+addChat(message,'user');
+$('aimessage').value='';
+
+waiting=addChat('IMPERIUM AI анализирует запрос...','ai');
+
+const useProfile=$('useProfile').checked;
+
+let prompt=modes[$('aimode').value]+
+'\nЗапрос пользователя: '+message;
+
+if(useProfile){
+
+const c=context();
+
+const compact={
+name:c.name,
+goal:c.goal,
+level:c.level,
+balance:c.balance,
+incomeToday:c.incomeToday,
+expenseToday:c.expenseToday,
+missionsToday:c.missionsToday,
+missionsTotal:c.missionsTotal,
+workoutsToday:c.workoutsToday,
+weight:c.weight,
+caloriesToday:c.caloriesToday,
+projects:c.projects,
+rest:c.rest
+};
+
+const extra='\nПоказатели пользователя: '+JSON.stringify(compact);
+
+if(prompt.length+extra.length<=2000){
+prompt+=extra;
+}
+
+}
+
+const d=await api('/chat',{
+message:prompt.slice(0,2000),
+useProfile
+});
+
+waiting.textContent=d.answer||'Ответ не получен';
+
+$('aistatus').textContent='🟢 IMPERIUM AI онлайн';
+
+}catch(e){
+
+if(waiting)waiting.textContent='Ошибка: '+e.message;
+else addChat('Ошибка: '+e.message,'ai');
+
+}finally{
+
+aiBusy=false;
+$('sendai').disabled=historyBusy;
+$('chatlog').scrollTop=$('chatlog').scrollHeight;
+
+}
+}
+
+function coach(mode,message){
+show('ai');
+$('aimode').value=mode;
+$('aimessage').value=message;
+}
+
+async function commandAI(message){
+
+if(aiBusy)return;
+
+show('ai');
+$('aimode').value='mentor';
+
+await loadHistory();
+
+await askAI(message);
+}
+
+$('aiform').onsubmit=e=>{
+e.preventDefault();
+askAI($('aimessage').value);
+};
+
+// LONG TERM MEMORY
+
+let memoryBusy=false;
+
+async function loadMemory(){
+
+if(memoryBusy)return;
+
+memoryBusy=true;
+
+$('memorystatus').textContent='Загрузка...';
+
+try{
+
+const d=await api('/memory');
+
+if(!Array.isArray(d.memory)){
+throw new Error('Не удалось получить память');
+}
+
+const el=$('memorylist');
+el.replaceChildren();
+
+if(!d.memory.length){
+el.append(node('p','Память пока пуста'));
+}
+
+d.memory.forEach(m=>{
+
+const a=node('div',m.category+'\n'+m.content);
+a.className='item';
+
+const b=node('button','Удалить');
+b.className='secondary';
+
+b.onclick=async()=>{
+
+if(!confirm('Удалить это воспоминание?'))return;
+
+b.disabled=true;
+
+try{
+
+await api('/memory/delete',{id:m.id});
+await loadMemory();
+
+}catch(e){
+
+$('memorystatus').textContent=e.message;
+b.disabled=false;
+
+}
+};
+
+a.append(b);
+el.append(a);
+
+});
+
+$('memorystatus').textContent='Сохранено сведений: '+d.memory.length;
+
+}catch(e){
+
+$('memorystatus').textContent=e.message;
+
+}finally{
+memoryBusy=false;
+}
+}
+
+$('memoryform').onsubmit=async e=>{
+
+e.preventDefault();
+
+const content=$('memorytext').value.trim();
+
+if(!content)return;
+
+const button=e.target.querySelector('button');
+button.disabled=true;
+
+try{
+
+await api('/memory/add',{
+category:$('memorycategory').value,
+content
+});
+
+$('memorytext').value='';
+
+await loadMemory();
+
+}catch(e){
+
+$('memorystatus').textContent=e.message;
+
+}finally{
+button.disabled=false;
+}
+
+};
+
+async function clearMemory(){
+
+if(aiBusy||historyBusy||memoryBusy)return;
+
+if(!confirm('Удалить всю долгосрочную память и историю разговоров?'))return;
+
+try{
+
+await api('/memory/clear',{confirm:true});
+
+historyLoaded=false;
+
+$('chatlog').replaceChildren();
+
+addChat('История очищена. Начнём новый разговор.','ai');
+
+await loadMemory();
+
+}catch(e){
+
+$('memorystatus').textContent=e.message;
+
+}
+}
+
+// CLOUD
+
+let cloudBusy=false;
+
+async function saveCloud(){
+
+if(cloudBusy)return;
+
+if(!confirm('Перезаписать облачную копию текущими данными?'))return;
+
+cloudBusy=true;
+
+$('cloudstatus').textContent='Сохранение...';
+
+try{
+
+await api('/data/save',{data:s});
+
+$('cloudstatus').textContent=
+'🟢 Копия сохранена: '+new Date().toLocaleString('ru-RU');
+
+}catch(e){
+
+$('cloudstatus').textContent=e.message;
+
+}finally{
+cloudBusy=false;
+}
+}
+
+function validBackup(data){
+
+return data&&
+typeof data==='object'&&
+!Array.isArray(data)&&
+Number.isFinite(data.xp)&&
+arrayKeys.every(k=>Array.isArray(data[k]))&&
+data.stats.length===6;
+
+}
+
+function syncInputs(){
+
+$('nickname').value=s.name;
+$('personalgoal').value=s.goal;
+$('target').value=s.target||'';
+$('weightgoal').value=s.weightTarget||'';
+$('calorieTarget').value=s.calorieGoal||'';
+
+}
+
+async function loadCloud(){
+
+if(cloudBusy)return;
+
+cloudBusy=true;
+$('cloudstatus').textContent='Загрузка...';
+
+try{
+
+const d=await api('/data/load');
+
+if(!d.data){
+
+$('cloudstatus').textContent='Облачная копия пока отсутствует';
+return;
+
+}
+
+const restored=typeof d.data==='string'?
+JSON.parse(d.data):d.data;
+
+if(!validBackup(restored)){
+throw new Error('Некорректная резервная копия');
+}
+
+if(!confirm(
+'Заменить локальные данные облачной копией?\nДата: '+
+(d.updated_at||'неизвестна')
+)){
+$('cloudstatus').textContent='Отменено';
+return;
+}
+
+localStorage.setItem('imperiumX_before_restore',JSON.stringify(s));
+
+s={...structuredClone(defaults),...restored};
+
+normalize();
+resetDay();
+syncInputs();
+render();
+
+$('cloudstatus').textContent='🟢 Прогресс восстановлен';
+
+}catch(e){
+
+$('cloudstatus').textContent=e.message;
+
+}finally{
+cloudBusy=false;
+}
+}
+
+function restoreLocal(){
+
+if(cloudBusy)return;
+
+try{
+
+const raw=localStorage.getItem('imperiumX_before_restore');
+
+if(!raw){
+$('cloudstatus').textContent='Предыдущая копия отсутствует';
+return;
+}
+
+const data=JSON.parse(raw);
+
+if(!validBackup(data)){
+throw new Error('Некорректная копия');
+}
+
+if(!confirm('Вернуть локальные данные до восстановления?'))return;
+
+s={...structuredClone(defaults),...data};
+
+normalize();
+syncInputs();
+render();
+
+$('cloudstatus').textContent='🟢 Предыдущие данные восстановлены';
+
+}catch(e){
+$('cloudstatus').textContent=e.message;
+}
+
+}
+
+// SMART MISSIONS
+
+async function generateMissions(){
+
+if(aiBusy||historyBusy)return;
+
+aiBusy=true;
+
+const button=$('generate');
+const el=$('smartmissions');
+
+button.disabled=true;
+
+el.textContent='Наставник создаёт миссии...';
+
+try{
+
+let prompt='Предложи ровно три конкретные, реалистичные миссии для развития пользователя. Каждая до 100 символов. Ответ строго JSON массив из трёх строк, без Markdown.';
+
+if($('useProfile').checked){
+
+prompt+='\nПоказатели: '+JSON.stringify(context()).slice(0,1100);
+
+}
+
+const d=await api('/chat',{
+message:prompt,
+useProfile:$('useProfile').checked
+});
+
+let raw=String(d.answer||'')
+.replace(/```json/gi,'')
+.replace(/```/g,'')
+.trim();
+
+let start=raw.indexOf('[');
+let end=raw.lastIndexOf(']');
+
+if(start<0||end<start){
+throw new Error('ИИ вернул неверный формат');
+}
+
+let missions=JSON.parse(raw.slice(start,end+1));
+
+if(!Array.isArray(missions)||
+missions.length!==3||
+missions.some(m=>typeof m!=='string'||!m.trim())){
+throw new Error('ИИ вернул неверный формат');
+}
+
+el.replaceChildren();
+
+missions.forEach(m=>{
+
+const text=m.trim().slice(0,100);
+
+const a=node('div',text);
+a.className='item';
+
+const category=document.createElement('select');
+
+cats.forEach((c,i)=>{
+const o=node('option',c);
+o.value=i;
+category.append(o);
+});
+
+const b=node('button','Добавить миссию');
+
+b.onclick=()=>{
+
+if(!s.custom.some(t=>t[0]===text)){
+
+s.custom.push([
+text,30,Number(category.value)
+]);
+
+render();
+
+}
+
+b.disabled=true;
+b.textContent='✓ Добавлено';
+
+};
+
+a.append(category,b);
+el.append(a);
+
+});
+
+historyLoaded=false;
+
+}catch(e){
+
+el.textContent='Ошибка: '+e.message+'. Попробуй ещё раз.';
+
+}finally{
+
+button.disabled=false;
+aiBusy=false;
+
+}
+
+}
+
+// DAILY REPORT
+
+function renderReport(){
+
+const c=context();
+
+$('reportdate').textContent=new Date().toLocaleDateString('ru-RU');
+
+$('reportstats').replaceChildren();
+
+[
+'Уровень: '+c.level,
+'Общий опыт: '+c.xp+' XP',
+'Миссии: '+c.missionsToday+' из '+c.missionsTotal,
+'Доход сегодня: '+rub(c.incomeToday),
+'Расход сегодня: '+rub(c.expenseToday),
+'Учтённый баланс: '+rub(c.balance),
+'Упражнений сегодня: '+c.workoutsToday,
+'Калории сегодня: '+c.caloriesToday,
+'Активных проектов: '+s.projects.filter(t=>!t.done).length,
+'Сон: '+(c.rest?c.rest.sleep+' ч':'Нет данных'),
+'Энергия: '+(c.rest?c.rest.energy+'/5':'Нет данных')
+].forEach(text=>{
+
+const a=node('div',text);
+a.className='item';
+
+$('reportstats').append(a);
+
+});
+
+}
+
+function dailyReport(){
+
+commandAI(
+'Подготовь ежедневный доклад. Проанализируй мой прогресс, финансы, дисциплину, бизнес и физическое развитие. Назови достижения, проблемы и три конкретных приоритета на завтра. Не выдумывай отсутствующие данные.'
+);
+
+}
+
+// START
+
+syncInputs();
+
+show('home');
+
+setInterval(()=>{
+if(s.date!==day())render();
+},30000);
+
+</script>
+</body>
+</html>
